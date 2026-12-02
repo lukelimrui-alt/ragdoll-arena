@@ -407,6 +407,7 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const aimPoint = new THREE.Vector3(0, 0, -3);
+let hasMouseAim = false;
 const cameraOffset = new THREE.Vector3(0, 17, 14);
 const joystickVector = new THREE.Vector2();
 let activeStickPointer = null;
@@ -605,10 +606,26 @@ function attack() {
   player.swingTimer = 0.22;
   playSfx('swing');
 
-  const direction = new THREE.Vector3(aimPoint.x - player.position.x, 0, aimPoint.z - player.position.z);
+  const direction = hasMouseAim
+    ? new THREE.Vector3(aimPoint.x - player.position.x, 0, aimPoint.z - player.position.z)
+    : facing.clone();
+  if (!hasMouseAim) {
+    let nearest = null;
+    let nearestDistance = 4.25;
+    for (const enemy of enemies) {
+      if (!enemy.alive) continue;
+      const distance = enemy.position.distanceTo(player.position);
+      if (distance < nearestDistance) {
+        nearest = enemy;
+        nearestDistance = distance;
+      }
+    }
+    if (nearest) direction.copy(nearest.position).sub(player.position).setY(0);
+  }
   if (direction.lengthSq() > 0.08) {
     direction.normalize();
-    facing.lerp(direction, 0.72).normalize();
+    if (hasMouseAim) facing.lerp(direction, 0.72).normalize();
+    else facing.copy(direction);
   }
   player.root.rotation.y = Math.atan2(facing.x, facing.z);
 
@@ -740,7 +757,7 @@ function updateInput(delta) {
   if (Math.abs(player.velocity.x) + Math.abs(player.velocity.z) > 0.25) {
     const moveDirection = player.velocity.clone().setY(0).normalize();
     const aimDirection = new THREE.Vector3(aimPoint.x - player.position.x, 0, aimPoint.z - player.position.z);
-    if (aimDirection.lengthSq() > 0.25) {
+    if (hasMouseAim && aimDirection.lengthSq() > 0.25) {
       facing.lerp(aimDirection.normalize(), 1 - Math.exp(-5 * delta)).normalize();
     } else {
       facing.lerp(moveDirection, 1 - Math.exp(-6 * delta)).normalize();
@@ -883,6 +900,7 @@ function animate(now) {
 }
 
 function updateAim(event) {
+  hasMouseAim = event.pointerType !== 'touch';
   const bounds = renderer.domElement.getBoundingClientRect();
   pointer.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
   pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
@@ -908,6 +926,7 @@ window.addEventListener('blur', () => keys.clear());
 const joystick = document.querySelector('#joystick');
 const joystickKnob = document.querySelector('#joystick-knob');
 joystick.addEventListener('pointerdown', (event) => {
+  hasMouseAim = false;
   activeStickPointer = event.pointerId;
   joystick.setPointerCapture(event.pointerId);
   moveStick(event);
@@ -922,7 +941,7 @@ function moveStick(event) {
   const dy = event.clientY - (rect.top + rect.height / 2);
   const length = Math.hypot(dx, dy);
   const scale = length > radius ? radius / length : 1;
-  joystickVector.set((dx * scale) / radius, (dy * scale) / radius);
+  joystickVector.set((dx * scale) / radius, (-dy * scale) / radius);
   joystickKnob.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
 }
 function releaseStick(event) {
@@ -935,6 +954,7 @@ joystick.addEventListener('pointerup', releaseStick);
 joystick.addEventListener('pointercancel', releaseStick);
 document.querySelector('#attack-button').addEventListener('pointerdown', (event) => {
   event.preventDefault();
+  hasMouseAim = false;
   attack();
 });
 document.querySelector('#restart-button').addEventListener('click', restart);
