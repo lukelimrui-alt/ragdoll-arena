@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#090d13" />
+    <meta
+      name="description"
+      content="Enter the arena. A fast, stylized browser brawler with desktop and touch controls."
+    />
+    <title>Ragdoll Arena &mdash; Neon Yard</title>
+  </head>
+  <body>
+    <main id="game" aria-label="Ragdoll Arena game">
+      <div id="world" aria-hidden="true"></div>
+      <div class="vignette" aria-hidden="true"></div>
+
+      <header class="topbar">
+        <a class="brand" href="#game" aria-label="Ragdoll Arena home">
+          <span class="brand-mark" aria-hidden="true">R</span>
+          <span class="brand-copy">
+            <strong>RAGDOLL <span>ARENA</span></strong>
+            <small>OPEN DISTRICT // 07</small>
+          </span>
+        </a>
+        <div class="top-center">
+          <span class="live-dot"></span>
+          <span>OPEN WORLD</span>
+          <span class="divider">/</span>
+          <span id="zone-label">CENTRAL YARD</span>
+        </div>
+        <div class="top-actions">
+          <div class="stat-chip"><span>KO</span><strong id="ko-count">00</strong></div>
+          <div class="stat-chip"><span>SCRAP</span><strong id="scrap-count">000</strong></div>
+          <button id="sound-toggle" class="icon-button" type="button" aria-pressed="false" aria-label="Enable sound effects">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Zm12.5 2a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-9v2.1a7 7 0 0 1 0 13.8V21a9 9 0 0 0 0-18Z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <section class="health-card panel" aria-label="Player health">
+        <div class="panel-kicker"><span class="kicker-square"></span> OPERATOR STATUS <span class="health-value" id="health-value">100</span></div>
+        <div class="health-track"><span id="health-fill"></span></div>
+        <div class="health-caption"><span>VITALS</span><span id="health-caption">STABLE</span></div>
+      </section>
+
+      <div class="crosshair" aria-hidden="true"><i></i><b></b></div>
+      <div class="toast" id="toast" aria-live="polite"></div>
+
+      <section class="damage-card panel" aria-label="Damage by body part">
+        <div class="panel-heading">
+          <div><span class="panel-kicker">MATCH DATA</span><h2>Impact report</h2></div>
+          <span class="live-tag"><i></i> LIVE</span>
+        </div>
+        <div class="damage-rows">
+          <div class="damage-row"><span class="part-icon head-icon"></span><span>HEAD</span><b id="part-head">00</b></div>
+          <div class="damage-row"><span class="part-icon torso-icon"></span><span>TORSO</span><b id="part-torso">00</b></div>
+          <div class="damage-row"><span class="part-icon arm-icon"></span><span>ARMS</span><b id="part-arms">00</b></div>
+          <div class="damage-row"><span class="part-icon leg-icon"></span><span>LEGS</span><b id="part-legs">00</b></div>
+        </div>
+        <div class="damage-foot"><span>TOTAL IMPACTS</span><strong id="impact-count">00</strong></div>
+      </section>
+
+      <section class="graph-card panel" id="graph-card" aria-label="Damage graph, resize from the corner">
+        <div class="graph-heading">
+          <div><span class="panel-kicker">DAMAGE / REGION</span><strong>IMPACT LOG</strong></div>
+          <span class="graph-mark" aria-hidden="true">&nearr;</span>
+        </div>
+        <canvas id="damage-graph" aria-label="Bar chart of hits by body region"></canvas>
+        <div class="graph-legend"><span>00</span><span>HEAD&nbsp; TORSO&nbsp; ARMS&nbsp; LEGS</span></div>
+        <button id="graph-resize" class="resize-handle" type="button" aria-label="Resize damage graph"><span></span></button>
+      </section>
+
+      <div class="desktop-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE <span>&middot;</span> <kbd>SPACE</kbd> STRIKE <span>&middot;</span> AIM WITH MOUSE</div>
+
+      <div class="touch-controls" aria-label="Touch controls">
+        <div class="joystick" id="joystick" aria-label="Move joystick">
+          <div class="joystick-ring"><span class="joystick-knob" id="joystick-knob"></span></div>
+          <span class="stick-label">MOVE</span>
+        </div>
+        <button id="attack-button" class="attack-button" type="button" aria-label="Strike">
+          <span class="attack-icon" aria-hidden="true">&#10022;</span><span>STRIKE</span>
+        </button>
+      </div>
+
+      <div class="game-over" id="game-over" hidden>
+        <div class="game-over-card panel">
+          <span class="panel-kicker">MATCH ENDED</span>
+          <h1>OUT OF<br /><span>THE YARD.</span></h1>
+          <p>You scored <strong id="final-kos">0</strong> knockouts. Dust off and go again.</p>
+          <button id="restart-button" class="primary-button" type="button">RE-ENTER THE ARENA <span>&nearr;</span></button>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
