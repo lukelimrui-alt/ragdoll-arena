@@ -1,5 +1,11 @@
 import * as THREE from 'three';
+import * as RAPIER from '@dimforge/rapier3d-compat';
 import './style.css';
+
+await RAPIER.init();
+const physicsWorld = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+const physicsGround = physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(100, 0.15, 100).setTranslation(0, -0.15, 0), physicsGround);
 
 const world = document.querySelector('#world');
 const game = document.querySelector('#game');
@@ -29,7 +35,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#0a1117');
 scene.fog = new THREE.Fog('#0a1117', 70, 185);
 
-const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 260);
+const camera = new THREE.PerspectiveCamera(76, 1, 0.1, 260);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
 renderer.shadowMap.enabled = true;
@@ -296,101 +302,131 @@ function makeMaterial(color, roughness = 0.7, metalness = 0.05) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
 }
 
-function makeLimb(parent, start, end, radius, material) {
-  const a = new THREE.Vector3(...start);
-  const b = new THREE.Vector3(...end);
-  const direction = b.clone().sub(a);
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.78, radius, direction.length(), 8), material);
-  mesh.position.copy(a.add(b).multiplyScalar(0.5));
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+function makeBlock(parent, size, position, material, hitPart) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+  mesh.position.set(...position);
+  mesh.userData.hitPart = hitPart;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
 }
 
-function createFighter({ isPlayer = false, color = '#d77c69' } = {}) {
+function createFighter({ color = '#d77c69' } = {}) {
   const root = new THREE.Group();
-  const bodyMat = makeMaterial(isPlayer ? '#58c7b1' : color, 0.62, 0.06);
-  const accentMat = makeMaterial(isPlayer ? '#142d32' : '#26343a', 0.52, 0.16);
-  const gloveMat = makeMaterial(isPlayer ? '#c9ffe9' : '#f0d7b6', 0.6, 0.02);
+  const bodyMat = makeMaterial(color, 0.62, 0.06);
+  const accentMat = makeMaterial('#26343a', 0.52, 0.16);
+  const faceMat = makeMaterial('#e6c6a5', 0.68, 0.01);
+  const torso = makeBlock(root, [0.66, 0.72, 0.38], [0, 1.05, 0], bodyMat, 'TORSO');
+  const head = makeBlock(root, [0.46, 0.44, 0.42], [0, 1.65, 0], faceMat, 'HEAD');
+  makeBlock(root, [0.31, 0.11, 0.035], [0, 1.52, 0.218], accentMat, 'HEAD');
+  makeBlock(root, [0.065, 0.065, 0.025], [-0.105, 1.67, 0.224], makeMaterial('#17252a', 0.3), 'HEAD');
+  makeBlock(root, [0.065, 0.065, 0.025], [0.105, 1.67, 0.224], makeMaterial('#17252a', 0.3), 'HEAD');
+  const leftArm = makeBlock(root, [0.26, 0.68, 0.3], [-0.47, 1.02, 0], bodyMat, 'ARMS');
+  const rightArm = makeBlock(root, [0.26, 0.68, 0.3], [0.47, 1.02, 0], bodyMat, 'ARMS');
+  const leftLeg = makeBlock(root, [0.25, 0.78, 0.31], [-0.18, 0.39, 0], accentMat, 'LEGS');
+  const rightLeg = makeBlock(root, [0.25, 0.78, 0.31], [0.18, 0.39, 0], accentMat, 'LEGS');
+  makeBlock(root, [0.69, 0.12, 0.08], [0, 1.1, 0.225], accentMat, 'TORSO');
+  makeBlock(root, [0.3, 0.18, 0.22], [0.47, 0.98, 0.27], accentMat);
+  makeBlock(root, [0.13, 0.1, 0.43], [0.47, 0.98, 0.54], makeMaterial('#536b69', 0.42, 0.35));
+  makeBlock(root, [0.15, 0.22, 0.16], [0.47, 0.82, 0.31], accentMat);
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.58, 4, 8), bodyMat);
-  torso.position.y = 1.02;
-  torso.castShadow = true;
-  root.add(torso);
-
-  const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.3, 0.11), accentMat);
-  chestPlate.position.set(0, 1.14, 0.31);
-  chestPlate.castShadow = true;
-  root.add(chestPlate);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.245, 12, 10), gloveMat);
-  head.position.y = 1.7;
-  head.scale.set(0.95, 1.05, 0.9);
-  head.castShadow = true;
-  root.add(head);
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.09, 0.15), accentMat);
-  visor.position.set(0, 1.73, 0.2);
-  root.add(visor);
-
-  makeLimb(root, [-0.27, 1.3, 0], [-0.46, 0.94, 0.03], 0.115, bodyMat);
-  makeLimb(root, [-0.46, 0.94, 0.03], [-0.55, 0.66, 0.16], 0.09, gloveMat);
-  makeLimb(root, [0.27, 1.3, 0], [0.46, 0.96, 0.02], 0.115, bodyMat);
-  const strikingArm = makeLimb(root, [0.46, 0.96, 0.02], [0.49, 0.7, 0.23], 0.09, gloveMat);
-  makeLimb(root, [-0.17, 0.75, 0], [-0.19, 0.39, 0.02], 0.12, accentMat);
-  makeLimb(root, [-0.19, 0.39, 0.02], [-0.21, 0.12, 0.08], 0.09, bodyMat);
-  makeLimb(root, [0.17, 0.75, 0], [0.19, 0.39, 0.02], 0.12, accentMat);
-  makeLimb(root, [0.19, 0.39, 0.02], [0.22, 0.12, 0.08], 0.09, bodyMat);
-
-  let healthBar = null;
-  if (!isPlayer) {
-    const barRoot = new THREE.Group();
-    barRoot.position.set(0, 2.1, 0);
-    barRoot.rotation.x = -Math.PI / 2;
-    const background = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.9, 0.1),
-      new THREE.MeshBasicMaterial({ color: '#11181b', transparent: true, opacity: 0.9 }),
-    );
-    barRoot.add(background);
-    healthBar = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.84, 0.05),
-      new THREE.MeshBasicMaterial({ color: '#ef796f' }),
-    );
-    healthBar.position.set(-0.02, 0.002, 0.01);
-    barRoot.add(healthBar);
-    root.add(barRoot);
-  }
-
-  const baton = new THREE.Group();
-  baton.position.set(0.5, 0.69, 0.28);
-  baton.rotation.z = -0.35;
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.36, 8), accentMat);
-  baton.add(handle);
-  const batonHead = new THREE.Mesh(
-    new THREE.SphereGeometry(0.11, 10, 8),
-    makeMaterial(isPlayer ? '#a4ffdf' : '#ffba76', 0.35, 0.22),
+  const barRoot = new THREE.Group();
+  barRoot.position.set(0, 2.18, 0);
+  const background = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.9, 0.1),
+    new THREE.MeshBasicMaterial({ color: '#11181b', transparent: true, opacity: 0.9 }),
   );
-  batonHead.position.y = 0.2;
-  baton.add(batonHead);
-  if (isPlayer) root.add(baton);
+  barRoot.add(background);
+  const healthBar = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.84, 0.05),
+    new THREE.MeshBasicMaterial({ color: '#ef796f' }),
+  );
+  healthBar.position.set(-0.02, 0.002, 0.01);
+  barRoot.add(healthBar);
+  root.add(barRoot);
 
-  return { root, bodyMat, parts: [bodyMat, accentMat, gloveMat], healthBar, strikingArm, baton, isPlayer };
+  const segments = [
+    { name: 'torso', mesh: torso, halfExtents: [0.33, 0.36, 0.19], joints: [] },
+    { name: 'head', mesh: head, halfExtents: [0.23, 0.22, 0.21], parent: 'torso', anchorParent: [0, 0.36, 0], anchorSelf: [0, -0.22, 0] },
+    { name: 'leftArm', mesh: leftArm, halfExtents: [0.13, 0.34, 0.15], parent: 'torso', anchorParent: [-0.32, 0.24, 0], anchorSelf: [0.13, 0.29, 0] },
+    { name: 'rightArm', mesh: rightArm, halfExtents: [0.13, 0.34, 0.15], parent: 'torso', anchorParent: [0.32, 0.24, 0], anchorSelf: [-0.13, 0.29, 0] },
+    { name: 'leftLeg', mesh: leftLeg, halfExtents: [0.125, 0.39, 0.155], parent: 'torso', anchorParent: [-0.17, -0.36, 0], anchorSelf: [0, 0.39, 0] },
+    { name: 'rightLeg', mesh: rightLeg, halfExtents: [0.125, 0.39, 0.155], parent: 'torso', anchorParent: [0.17, -0.36, 0], anchorSelf: [0, 0.39, 0] },
+  ];
+
+  return { root, bodyMat, parts: [bodyMat, accentMat, faceMat], healthBar, segments };
 }
 
-const playerModel = createFighter({ isPlayer: true });
 const player = {
-  ...playerModel,
   position: new THREE.Vector3(0, 0, 3),
   velocity: new THREE.Vector3(),
   health: 100,
   maxHealth: 100,
-  attackCooldown: 0,
-  swingTimer: 0,
+  fireCooldown: 0,
   invulnerable: 0,
+  grounded: true,
 };
-player.root.position.copy(player.position);
-scene.add(player.root);
+const yawPitch = { yaw: 0, pitch: 0 };
+const weaponRoot = new THREE.Group();
+weaponRoot.position.set(0.27, -0.24, -0.64);
+weaponRoot.scale.setScalar(0.62);
+camera.add(weaponRoot);
+scene.add(camera);
+const armMaterial = makeMaterial('#58c7b1', 0.58, 0.04);
+const gloveMaterial = makeMaterial('#d2f3e8', 0.52, 0.02);
+const gunMaterial = makeMaterial('#192a30', 0.38, 0.36);
+const gunAccent = makeMaterial('#74dfc2', 0.33, 0.27);
+const leftViewArm = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.48, 0.2), armMaterial);
+leftViewArm.position.set(-0.2, -0.15, 0.13);
+leftViewArm.rotation.x = -0.5;
+weaponRoot.add(leftViewArm);
+const leftViewHand = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.2), gloveMaterial);
+leftViewHand.position.set(-0.12, -0.03, -0.12);
+weaponRoot.add(leftViewHand);
+const rightViewArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.52, 0.22), armMaterial);
+rightViewArm.position.set(0.15, -0.14, 0.11);
+rightViewArm.rotation.x = -0.42;
+weaponRoot.add(rightViewArm);
+const rightViewHand = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.18, 0.2), gloveMaterial);
+rightViewHand.position.set(0.1, -0.02, -0.17);
+weaponRoot.add(rightViewHand);
+const pistol = new THREE.Group();
+pistol.position.set(0.02, 0.025, -0.19);
+weaponRoot.add(pistol);
+const pistolBody = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.15, 0.33), gunMaterial);
+pistol.add(pistolBody);
+const pistolSlide = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.075, 0.28), gunMaterial);
+pistolSlide.position.set(0, 0.095, -0.015);
+pistol.add(pistolSlide);
+const slideMark = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.018, 0.17), gunAccent);
+slideMark.position.set(0, 0.14, 0);
+pistol.add(slideMark);
+const frontSight = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.045), gunAccent);
+frontSight.position.set(0, 0.145, -0.13);
+pistol.add(frontSight);
+const pistolGrip = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.25, 0.15), gunMaterial);
+pistolGrip.position.set(0, -0.16, 0.075);
+pistolGrip.rotation.x = -0.18;
+pistol.add(pistolGrip);
+const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.12, 0.035), gunAccent);
+trigger.position.set(0.055, -0.035, 0.015);
+pistol.add(trigger);
+const pistolBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.26, 8), gunMaterial);
+pistolBarrel.rotation.x = Math.PI / 2;
+pistolBarrel.position.set(0, 0.035, -0.25);
+pistol.add(pistolBarrel);
+const muzzleRing = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.025, 10), gunAccent);
+muzzleRing.rotation.x = Math.PI / 2;
+muzzleRing.position.set(0, 0.035, -0.4);
+pistol.add(muzzleRing);
+const muzzleFlash = new THREE.Mesh(
+  new THREE.CircleGeometry(0.085, 8),
+  new THREE.MeshBasicMaterial({ color: '#ffe6a3', transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
+);
+muzzleFlash.position.set(0, 0.035, -0.4);
+muzzleFlash.visible = false;
+pistol.add(muzzleFlash);
 
 const enemies = [];
 const particles = [];
@@ -404,14 +440,16 @@ const npcSpawns = [
 ];
 const keys = new Set();
 const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const aimPoint = new THREE.Vector3(0, 0, -3);
-let hasMouseAim = false;
-const cameraOffset = new THREE.Vector3(0, 17, 14);
+raycaster.far = 90;
+const shotDirection = new THREE.Vector3();
+const shotEnd = new THREE.Vector3();
 const joystickVector = new THREE.Vector2();
 let activeStickPointer = null;
-let facing = new THREE.Vector3(0, 0, -1);
+let mobileLookPointer = null;
+let lastLookX = 0;
+let lastLookY = 0;
+let weaponKick = 0;
+let muzzleTimer = 0;
 let knockouts = 0;
 let scrap = 0;
 let impacts = 0;
@@ -536,7 +574,10 @@ function enableSound() {
 
 function playSfx(kind) {
   if (!soundEnabled) return;
-  if (kind === 'swing') tone(210, 0.11, 'triangle', 0.055, 95);
+  if (kind === 'shoot') {
+    tone(155, 0.09, 'square', 0.045, 48);
+    tone(520, 0.035, 'triangle', 0.025, 180);
+  }
   if (kind === 'hit') {
     tone(115, 0.12, 'square', 0.07, 52);
     tone(420, 0.06, 'triangle', 0.035, 160);
@@ -571,7 +612,7 @@ function populateNpcs() {
     const model = createFighter({ color: colors[index % colors.length] });
     model.root.position.copy(position);
     scene.add(model.root);
-    enemies.push({
+    const enemy = {
       ...model,
       position,
       homePosition: position.clone(),
@@ -579,109 +620,146 @@ function populateNpcs() {
       wanderRadius: index < 4 ? 5 : 9,
       wanderTimer: Math.random() * 4,
       walkSpeed: 0.55 + Math.random() * 0.35,
-      alertRadius: index < 4 ? 8 : 8.5,
+      alertRadius: index < 4 ? 22 : 24,
       health: 100,
       maxHealth: 100,
-      attackCooldown: 0.6 + Math.random() * 1.5,
+      attackCooldown: 2.4 + Math.random() * 2.2,
       flashTimer: 0,
       alive: true,
       respawnTimer: 0,
       attackPhase: Math.random() * 7,
+      ragdoll: null,
+    };
+    model.root.traverse((object) => {
+      if (object.isMesh) object.userData.enemy = enemy;
     });
+    enemies.push(enemy);
   }
   updateCounters();
 }
 
-function pickPart() {
-  const roll = Math.random();
-  if (roll < 0.18) return 'HEAD';
-  if (roll < 0.58) return 'TORSO';
-  if (roll < 0.79) return 'ARMS';
-  return 'LEGS';
+function makeTracer(start, end, color) {
+  const geometry = new THREE.BufferGeometry().setFromPoints([start.clone(), end.clone()]);
+  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.92 });
+  const line = new THREE.Line(geometry, material);
+  scene.add(line);
+  particles.push({ mesh: line, velocity: new THREE.Vector3(), life: 0.1, line: true });
 }
 
 function attack() {
-  if (!running || player.attackCooldown > 0) return;
-  player.attackCooldown = 0.43;
-  player.swingTimer = 0.22;
-  playSfx('swing');
+  if (!running || player.fireCooldown > 0) return;
+  player.fireCooldown = 0.19;
+  weaponKick = 1;
+  muzzleTimer = 0.055;
+  muzzleFlash.visible = true;
+  playSfx('shoot');
 
-  const direction = hasMouseAim
-    ? new THREE.Vector3(aimPoint.x - player.position.x, 0, aimPoint.z - player.position.z)
-    : facing.clone();
-  if (!hasMouseAim) {
-    let nearest = null;
-    let nearestDistance = 4.25;
-    for (const enemy of enemies) {
-      if (!enemy.alive) continue;
-      const distance = enemy.position.distanceTo(player.position);
-      if (distance < nearestDistance) {
-        nearest = enemy;
-        nearestDistance = distance;
-      }
-    }
-    if (nearest) direction.copy(nearest.position).sub(player.position).setY(0);
-  }
-  if (direction.lengthSq() > 0.08) {
-    direction.normalize();
-    if (hasMouseAim) facing.lerp(direction, 0.72).normalize();
-    else facing.copy(direction);
-  }
-  player.root.rotation.y = Math.atan2(facing.x, facing.z);
+  camera.getWorldDirection(shotDirection).normalize();
+  raycaster.set(camera.position, shotDirection);
+  raycaster.far = 90;
+  const targets = enemies.filter((enemy) => enemy.alive).map((enemy) => enemy.root);
+  const hit = raycaster.intersectObjects(targets, true).find((intersection) => intersection.object.userData.enemy);
+  const start = new THREE.Vector3();
+  muzzleFlash.getWorldPosition(start);
+  let end = shotEnd.copy(camera.position).addScaledVector(shotDirection, 90);
 
-  let target = null;
-  let targetDistance = 4.25;
-  for (const enemy of enemies) {
-    if (!enemy.alive) continue;
-    const toward = enemy.position.clone().sub(player.position);
-    const distance = toward.length();
-    if (distance >= targetDistance) continue;
-    if (distance > 0.1 && toward.normalize().dot(facing) < 0.12) continue;
-    target = enemy;
-    targetDistance = distance;
-  }
-
-  if (target) {
-    const part = pickPart();
-    const damage = part === 'HEAD' ? 45 : part === 'TORSO' ? 35 : 30;
+  if (hit) {
+    const target = hit.object.userData.enemy;
+    end = hit.point;
+    const part = hit.object.userData.hitPart || 'TORSO';
+    const damage = part === 'HEAD' ? 55 : part === 'TORSO' ? 34 : 24;
     target.health = Math.max(0, target.health - damage);
     target.flashTimer = 0.12;
     if (target.healthBar) target.healthBar.scale.x = Math.max(0.001, 0.84 * target.health / target.maxHealth);
     recordImpact(part);
-    addImpact(new THREE.Vector3(target.position.x, 1 + Math.random() * 0.55, target.position.z), '#ff776d', 11);
+    addImpact(hit.point, '#ff776d', 9);
     playSfx('hit');
-    target.position.addScaledVector(facing, 0.38);
-    showToast(`${part} IMPACT  +${damage}`);
+    showToast(`${part} HIT  -${damage}`);
     if (target.health === 0) knockOut(target);
   } else {
-    addImpact(
-      new THREE.Vector3(player.position.x + facing.x * 1.45, 0.2, player.position.z + facing.z * 1.45),
-      '#80edcd',
-      5,
+    addImpact(end, '#80edcd', 3);
+  }
+  makeTracer(start, end, hit ? '#ff8b79' : '#9df5d8');
+}
+
+function clearRagdoll(enemy) {
+  if (!enemy.ragdoll) return;
+  for (const segment of enemy.ragdoll) {
+    physicsWorld.removeRigidBody(segment.body);
+    scene.remove(segment.mesh);
+    enemy.root.add(segment.mesh);
+    segment.mesh.position.copy(segment.localPosition);
+    segment.mesh.quaternion.copy(segment.localQuaternion);
+  }
+  enemy.ragdoll = null;
+}
+
+function createRagdoll(enemy) {
+  const bodyByName = new Map();
+  const ragdoll = [];
+  enemy.root.updateMatrixWorld(true);
+  for (const spec of enemy.segments) {
+    const mesh = spec.mesh;
+    const localPosition = mesh.position.clone();
+    const localQuaternion = mesh.quaternion.clone();
+    const position = new THREE.Vector3();
+    const rotation = new THREE.Quaternion();
+    mesh.getWorldPosition(position);
+    mesh.getWorldQuaternion(rotation);
+    enemy.root.remove(mesh);
+    scene.add(mesh);
+    mesh.position.copy(position);
+    mesh.quaternion.copy(rotation);
+
+    const body = physicsWorld.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(position.x, position.y, position.z)
+        .setRotation({ x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w })
+        .setLinearDamping(0.85)
+        .setAngularDamping(1.7),
+    );
+    physicsWorld.createCollider(
+      RAPIER.ColliderDesc.cuboid(...spec.halfExtents).setFriction(0.75).setRestitution(0.03),
+      body,
+    );
+    body.applyImpulse({ x: (Math.random() - 0.5) * 1.4, y: 1.2 + Math.random(), z: (Math.random() - 0.5) * 1.4 }, true);
+    const entry = { ...spec, mesh, body, localPosition, localQuaternion };
+    bodyByName.set(spec.name, entry);
+    ragdoll.push(entry);
+  }
+  for (const entry of ragdoll) {
+    if (!entry.parent) continue;
+    const parent = bodyByName.get(entry.parent);
+    physicsWorld.createImpulseJoint(
+      RAPIER.JointData.spherical(
+        { x: entry.anchorParent[0], y: entry.anchorParent[1], z: entry.anchorParent[2] },
+        { x: entry.anchorSelf[0], y: entry.anchorSelf[1], z: entry.anchorSelf[2] },
+      ),
+      parent.body,
+      entry.body,
+      true,
     );
   }
+  enemy.ragdoll = ragdoll;
+  enemy.root.visible = false;
 }
 
 function knockOut(enemy) {
   enemy.alive = false;
-  enemy.respawnTimer = 18;
+  enemy.respawnTimer = 14;
   knockouts += 1;
   scrap += 25;
   setHealth(Math.min(player.maxHealth, player.health + 4));
-  enemy.root.rotation.z = Math.random() < 0.5 ? -1.32 : 1.32;
-  enemy.root.position.y = 0.05;
-  enemy.root.traverse((object) => {
-    if (object.isMesh) object.castShadow = false;
-  });
+  createRagdoll(enemy);
   addImpact(new THREE.Vector3(enemy.position.x, 1.1, enemy.position.z), '#ff8b79', 19);
   playSfx('ko');
-  showToast('KNOCKOUT // +25 SCRAP');
+  showToast('RAGDOLL KNOCKOUT // +25 SCRAP');
   updateCounters();
 }
 
 function damagePlayer(amount, attacker) {
   if (player.invulnerable > 0 || !running) return;
-  player.invulnerable = 0.55;
+  player.invulnerable = 1;
   setHealth(player.health - amount);
   playSfx('hurt');
   addImpact(new THREE.Vector3(player.position.x, 1.1, player.position.z), '#ff6b65', 8);
@@ -698,7 +776,10 @@ function endMatch() {
 }
 
 function restart() {
-  for (const enemy of enemies) scene.remove(enemy.root);
+  for (const enemy of enemies) {
+    clearRagdoll(enemy);
+    scene.remove(enemy.root);
+  }
   enemies.length = 0;
   for (const particle of particles) {
     scene.remove(particle.mesh);
@@ -715,9 +796,12 @@ function restart() {
   }
   player.position.set(0, 0, 3);
   player.velocity.set(0, 0, 0);
-  player.root.position.copy(player.position);
-  player.root.rotation.set(0, 0, 0);
+  player.fireCooldown = 0;
+  player.grounded = true;
   player.invulnerable = 0;
+  player.jumpRequested = false;
+  yawPitch.yaw = 0;
+  yawPitch.pitch = 0;
   setHealth(100);
   running = true;
   currentZone = 'CENTRAL YARD';
@@ -734,18 +818,35 @@ function updateInput(delta) {
   const sideways = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0)
     - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0)
     + joystickVector.x;
-  const movement = new THREE.Vector3(sideways, 0, -forward);
+  const movement = new THREE.Vector3(
+    Math.cos(yawPitch.yaw) * sideways - Math.sin(yawPitch.yaw) * forward,
+    0,
+    -Math.sin(yawPitch.yaw) * sideways - Math.cos(yawPitch.yaw) * forward,
+  );
   if (movement.lengthSq() > 1) movement.normalize();
-  const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 8.6 : 6.5;
+  const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 8.5 : 6.3;
   const desired = movement.multiplyScalar(speed);
-  player.velocity.lerp(desired, 1 - Math.exp(-12 * delta));
+  player.velocity.x = THREE.MathUtils.damp(player.velocity.x, desired.x, 12, delta);
+  player.velocity.z = THREE.MathUtils.damp(player.velocity.z, desired.z, 12, delta);
+  if (player.jumpRequested && player.grounded && running) {
+    player.velocity.y = 5.2;
+    player.grounded = false;
+  }
+  player.jumpRequested = false;
+  player.velocity.y -= 15 * delta;
   player.position.addScaledVector(player.velocity, delta);
+  if (player.position.y <= 0) {
+    player.position.y = 0;
+    player.velocity.y = 0;
+    player.grounded = true;
+  }
   const distanceFromCenter = Math.hypot(player.position.x, player.position.z);
   if (distanceFromCenter > 86.5) {
-    player.position.multiplyScalar(86.5 / distanceFromCenter);
-    player.velocity.multiplyScalar(0.25);
+    player.position.x *= 86.5 / distanceFromCenter;
+    player.position.z *= 86.5 / distanceFromCenter;
+    player.velocity.x *= 0.25;
+    player.velocity.z *= 0.25;
   }
-  player.root.position.copy(player.position);
   const zone = zones.find((candidate) => Math.hypot(player.position.x - candidate.x, player.position.z - candidate.z) < candidate.radius);
   const nextZone = zone ? zone.name : 'OPEN COUNTRY';
   if (nextZone !== currentZone) {
@@ -754,37 +855,14 @@ function updateInput(delta) {
     showToast(`ENTERED ${currentZone}`);
   }
 
-  if (Math.abs(player.velocity.x) + Math.abs(player.velocity.z) > 0.25) {
-    const moveDirection = player.velocity.clone().setY(0).normalize();
-    const aimDirection = new THREE.Vector3(aimPoint.x - player.position.x, 0, aimPoint.z - player.position.z);
-    if (hasMouseAim && aimDirection.lengthSq() > 0.25) {
-      facing.lerp(aimDirection.normalize(), 1 - Math.exp(-5 * delta)).normalize();
-    } else {
-      facing.lerp(moveDirection, 1 - Math.exp(-6 * delta)).normalize();
-    }
-    const targetAngle = Math.atan2(facing.x, facing.z);
-    let angleDelta = targetAngle - player.root.rotation.y;
-    angleDelta = Math.atan2(Math.sin(angleDelta), Math.cos(angleDelta));
-    player.root.rotation.y += angleDelta * Math.min(1, delta * 12);
-  }
-
-  player.attackCooldown = Math.max(0, player.attackCooldown - delta);
-  player.swingTimer = Math.max(0, player.swingTimer - delta);
+  player.fireCooldown = Math.max(0, player.fireCooldown - delta);
   player.invulnerable = Math.max(0, player.invulnerable - delta);
-  if (player.swingTimer > 0) {
-    const swing = 1 - player.swingTimer / 0.22;
-    player.strikingArm.rotation.x = -Math.sin(swing * Math.PI) * 1.55;
-    player.baton.rotation.z = -0.35 - Math.sin(swing * Math.PI) * 1.7;
-  } else {
-    player.strikingArm.rotation.x *= 0.72;
-    player.baton.rotation.z = THREE.MathUtils.lerp(player.baton.rotation.z, -0.35, 0.24);
-  }
-  if (player.invulnerable > 0) {
-    player.parts[0].emissive.set('#6b2628');
-    player.parts[0].emissiveIntensity = Math.sin(performance.now() * 0.05) * 0.4 + 0.55;
-  } else {
-    player.parts[0].emissiveIntensity = 0;
-  }
+  const moving = Math.hypot(player.velocity.x, player.velocity.z) > 0.2;
+  const bob = moving ? Math.sin(performance.now() * 0.009) : 0;
+  weaponKick = THREE.MathUtils.damp(weaponKick, 0, 16, delta);
+  weaponRoot.position.set(0.27 + bob * 0.008, -0.24 + Math.abs(bob) * 0.012, -0.64 + weaponKick * 0.075);
+  muzzleTimer = Math.max(0, muzzleTimer - delta);
+  if (muzzleTimer === 0) muzzleFlash.visible = false;
 }
 
 function updateEnemies(delta, time) {
@@ -792,6 +870,7 @@ function updateEnemies(delta, time) {
     if (!enemy.alive) {
       enemy.respawnTimer -= delta;
       if (enemy.respawnTimer <= 0) {
+        clearRagdoll(enemy);
         enemy.alive = true;
         enemy.health = enemy.maxHealth;
         enemy.position.copy(enemy.homePosition);
@@ -799,10 +878,8 @@ function updateEnemies(delta, time) {
         enemy.position.z += (Math.random() - 0.5) * 2;
         enemy.root.position.copy(enemy.position);
         enemy.root.rotation.set(0, 0, 0);
+        enemy.root.visible = true;
         enemy.healthBar.scale.x = 1;
-        enemy.root.traverse((object) => {
-          if (object.isMesh) object.castShadow = true;
-        });
         enemy.wanderTimer = 0;
         enemy.attackCooldown = 1 + Math.random();
       }
@@ -816,12 +893,21 @@ function updateEnemies(delta, time) {
     let moveDirection = new THREE.Vector3();
 
     if (distance < enemy.alertRadius) {
-      if (distance > 1.24) {
+      if (distance > 16) {
         moveDirection.copy(towardPlayer).normalize();
-        enemy.position.addScaledVector(moveDirection, 2.05 * delta);
-      } else if (enemy.attackCooldown <= 0) {
-        enemy.attackCooldown = 1.18 + Math.random() * 0.35;
-        damagePlayer(7 + Math.floor(Math.random() * 4), enemy);
+        enemy.position.addScaledVector(moveDirection, 1.55 * delta);
+      }
+      if (distance < 16 && enemy.attackCooldown <= 0) {
+        enemy.attackCooldown = 3.4 + Math.random() * 2.6;
+        const start = enemy.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+        const target = player.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+        const spread = new THREE.Vector3((Math.random() - 0.5) * 1.8, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.8);
+        target.add(spread);
+        makeTracer(start, target, '#f29b7a');
+        if (Math.random() < 0.35) {
+          addImpact(player.position.clone().add(new THREE.Vector3(0, 1.15, 0)), '#ff6b65', 5);
+          damagePlayer(2 + Math.floor(Math.random() * 3), enemy);
+        }
       }
     } else {
       enemy.wanderTimer -= delta;
@@ -849,7 +935,8 @@ function updateEnemies(delta, time) {
 
     enemy.root.position.copy(enemy.position);
     enemy.root.position.y = Math.max(0, Math.sin(enemy.attackPhase) * (moveDirection.lengthSq() > 0 ? 0.035 : 0.008));
-    if (moveDirection.lengthSq() > 0) enemy.root.rotation.y = Math.atan2(moveDirection.x, moveDirection.z);
+    const facingDirection = distance < enemy.alertRadius ? towardPlayer : moveDirection;
+    if (facingDirection.lengthSq() > 0.02) enemy.root.rotation.y = Math.atan2(facingDirection.x, facingDirection.z);
     if (enemy.flashTimer > 0) {
       enemy.flashTimer -= delta;
       enemy.parts[0].emissive.set('#a12e31');
@@ -864,13 +951,15 @@ function updateParticles(delta) {
   for (let index = particles.length - 1; index >= 0; index -= 1) {
     const particle = particles[index];
     particle.life -= delta;
-    particle.mesh.position.addScaledVector(particle.velocity, delta);
-    particle.velocity.y -= delta * 5;
+    if (!particle.line) {
+      particle.mesh.position.addScaledVector(particle.velocity, delta);
+      particle.velocity.y -= delta * 5;
+    }
     if (particle.pulse) {
       const scale = 1 + (0.32 - particle.life) * 8;
       particle.mesh.scale.setScalar(scale);
     }
-    particle.mesh.material.opacity = Math.max(0, particle.life / (particle.pulse ? 0.32 : 0.57));
+    particle.mesh.material.opacity = Math.max(0, particle.life / (particle.line ? 0.1 : particle.pulse ? 0.32 : 0.57));
     if (particle.life <= 0) {
       scene.remove(particle.mesh);
       particle.mesh.geometry.dispose();
@@ -880,10 +969,31 @@ function updateParticles(delta) {
   }
 }
 
+let physicsAccumulator = 0;
+function stepRagdolls(delta) {
+  physicsAccumulator += delta;
+  while (physicsAccumulator >= 1 / 60) {
+    physicsWorld.step();
+    physicsAccumulator -= 1 / 60;
+  }
+  for (const enemy of enemies) {
+    if (!enemy.ragdoll) continue;
+    for (const segment of enemy.ragdoll) {
+      const position = segment.body.translation();
+      const rotation = segment.body.rotation();
+      segment.mesh.position.set(position.x, position.y, position.z);
+      segment.mesh.quaternion.set(rotation.x, rotation.y, rotation.z, rotation.w);
+    }
+  }
+}
+
 function updateCamera(delta) {
-  const desired = player.position.clone().add(cameraOffset);
-  camera.position.lerp(desired, 1 - Math.exp(-3.2 * delta));
-  camera.lookAt(player.position.x, 0, player.position.z);
+  const headBob = Math.hypot(player.velocity.x, player.velocity.z) > 0.25
+    ? Math.sin(performance.now() * 0.009) * 0.025
+    : 0;
+  camera.position.set(player.position.x, player.position.y + 1.58 + headBob, player.position.z);
+  camera.rotation.order = 'YXZ';
+  camera.rotation.set(yawPitch.pitch, yawPitch.yaw, 0);
 }
 
 function animate(now) {
@@ -894,31 +1004,56 @@ function animate(now) {
     updateInput(delta);
     updateEnemies(delta, now / 1000);
   }
+  stepRagdolls(delta);
   updateParticles(delta);
   updateCamera(delta);
   renderer.render(scene, camera);
 }
 
-function updateAim(event) {
-  hasMouseAim = event.pointerType !== 'touch';
-  const bounds = renderer.domElement.getBoundingClientRect();
-  pointer.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
-  pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
-  raycaster.setFromCamera(pointer, camera);
-  raycaster.ray.intersectPlane(aimPlane, aimPoint);
+function applyLookDelta(dx, dy, sensitivity = 0.0025) {
+  yawPitch.yaw -= dx * sensitivity;
+  yawPitch.pitch = THREE.MathUtils.clamp(yawPitch.pitch - dy * sensitivity, -1.42, 1.42);
 }
 
-renderer.domElement.addEventListener('pointermove', updateAim);
 renderer.domElement.addEventListener('pointerdown', (event) => {
-  if (event.button !== 0 || event.pointerType === 'touch') return;
-  updateAim(event);
+  if (event.pointerType === 'touch') {
+    mobileLookPointer = event.pointerId;
+    lastLookX = event.clientX;
+    lastLookY = event.clientY;
+    renderer.domElement.setPointerCapture(event.pointerId);
+    return;
+  }
+  if (event.button !== 0) return;
   attack();
+  if (renderer.domElement.requestPointerLock && document.pointerLockElement !== renderer.domElement) {
+    const request = renderer.domElement.requestPointerLock();
+    if (request && typeof request.catch === 'function') {
+      request.catch(() => showToast('MOUSE LOOK BLOCKED BY BROWSER'));
+    }
+  }
 });
+renderer.domElement.addEventListener('pointermove', (event) => {
+  if (event.pointerType !== 'touch' || event.pointerId !== mobileLookPointer) return;
+  applyLookDelta(event.clientX - lastLookX, event.clientY - lastLookY, 0.004);
+  lastLookX = event.clientX;
+  lastLookY = event.clientY;
+});
+function releaseMobileLook(event) {
+  if (event.pointerId === mobileLookPointer) mobileLookPointer = null;
+}
+renderer.domElement.addEventListener('pointerup', releaseMobileLook);
+renderer.domElement.addEventListener('pointercancel', releaseMobileLook);
 renderer.domElement.addEventListener('contextmenu', (event) => event.preventDefault());
+document.addEventListener('pointerlockchange', () => {
+  document.body.classList.toggle('pointer-locked', document.pointerLockElement === renderer.domElement);
+});
+document.addEventListener('mousemove', (event) => {
+  if (document.pointerLockElement === renderer.domElement) applyLookDelta(event.movementX, event.movementY);
+});
 window.addEventListener('keydown', (event) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) event.preventDefault();
   keys.add(event.code);
-  if (event.code === 'Space' && !event.repeat) attack();
+  if (event.code === 'Space' && !event.repeat) player.jumpRequested = true;
 });
 window.addEventListener('keyup', (event) => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
@@ -926,7 +1061,6 @@ window.addEventListener('blur', () => keys.clear());
 const joystick = document.querySelector('#joystick');
 const joystickKnob = document.querySelector('#joystick-knob');
 joystick.addEventListener('pointerdown', (event) => {
-  hasMouseAim = false;
   activeStickPointer = event.pointerId;
   joystick.setPointerCapture(event.pointerId);
   moveStick(event);
@@ -954,8 +1088,11 @@ joystick.addEventListener('pointerup', releaseStick);
 joystick.addEventListener('pointercancel', releaseStick);
 document.querySelector('#attack-button').addEventListener('pointerdown', (event) => {
   event.preventDefault();
-  hasMouseAim = false;
   attack();
+});
+document.querySelector('#jump-button').addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  player.jumpRequested = true;
 });
 document.querySelector('#restart-button').addEventListener('click', restart);
 

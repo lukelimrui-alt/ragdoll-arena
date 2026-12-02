@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#090d13" />
     <meta
       name="description"
-      content="Enter the arena. A fast, stylized browser brawler with desktop and touch controls."
+      content="Explore a blocky first-person ragdoll sandbox with wandering bots, gunplay, and desktop or touch controls."
     />
-    <title>Ragdoll Arena &mdash; Neon Yard</title>
+    <title>Ragdoll Arena &mdash; Blockyard Sandbox</title>
   </head>
   <body>
     <main id="game" aria-label="Ragdoll Arena game">
@@ -20,12 +20,12 @@
           <span class="brand-mark" aria-hidden="true">R</span>
           <span class="brand-copy">
             <strong>RAGDOLL <span>ARENA</span></strong>
-            <small>OPEN DISTRICT // 07</small>
+            <small>OPEN SANDBOX // FPS</small>
           </span>
         </a>
         <div class="top-center">
           <span class="live-dot"></span>
-          <span>OPEN WORLD</span>
+          <span>SANDBOX</span>
           <span class="divider">/</span>
           <span id="zone-label">CENTRAL YARD</span>
         </div>
@@ -44,7 +44,7 @@
         <div class="health-caption"><span>VITALS</span><span id="health-caption">STABLE</span></div>
       </section>
 
-      <div class="crosshair" aria-hidden="true"><i></i><b></b></div>
+      <div class="crosshair" aria-hidden="true"><i></i><b></b><em></em></div>
       <div class="toast" id="toast" aria-live="polite"></div>
 
       <section class="damage-card panel" aria-label="Damage by body part">
@@ -71,16 +71,22 @@
         <button id="graph-resize" class="resize-handle" type="button" aria-label="Resize damage graph"><span></span></button>
       </section>
 
-      <div class="desktop-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE <span>&middot;</span> <kbd>SPACE</kbd> STRIKE <span>&middot;</span> AIM WITH MOUSE</div>
+      <div class="desktop-hint">CLICK TO LOCK <span>&middot;</span> <kbd>WASD</kbd> MOVE <span>&middot;</span> MOUSE LOOK <span>&middot;</span> <kbd>CLICK</kbd> FIRE <span>&middot;</span> <kbd>SPACE</kbd> JUMP <span>&middot;</span> <kbd>SHIFT</kbd> SPRINT <span>&middot;</span> <kbd>ESC</kbd> UNLOCK</div>
+      <div class="mobile-hint">DRAG TO LOOK <span>&middot;</span> LEFT STICK MOVE</div>
 
       <div class="touch-controls" aria-label="Touch controls">
         <div class="joystick" id="joystick" aria-label="Move joystick">
           <div class="joystick-ring"><span class="joystick-knob" id="joystick-knob"></span></div>
           <span class="stick-label">MOVE</span>
         </div>
-        <button id="attack-button" class="attack-button" type="button" aria-label="Strike">
-          <span class="attack-icon" aria-hidden="true">&#10022;</span><span>STRIKE</span>
-        </button>
+        <div class="mobile-actions">
+          <button id="attack-button" class="attack-button" type="button" aria-label="Fire weapon">
+            <span class="attack-icon" aria-hidden="true">&#10022;</span><span>FIRE</span>
+          </button>
+          <button id="jump-button" class="jump-button" type="button" aria-label="Jump">
+            <span aria-hidden="true">&uarr;</span><span>JUMP</span>
+          </button>
+        </div>
       </div>
 
       <div class="game-over" id="game-over" hidden>
